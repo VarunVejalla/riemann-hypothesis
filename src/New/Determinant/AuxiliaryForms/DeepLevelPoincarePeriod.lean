@@ -610,13 +610,13 @@ lemma New.Exchange.integral_norm_poincareKernel_le {E n : Type} {s : n → ℤˣ
     _ ≤ volume.real (principalLevel n a : Set (Gf E n)) * sliceConst A α ω * t⁻¹ ^ A := by
       grw [ψ_le, mul_comm, mul_assoc]
 
-/-- The packing bound. Let the points `col i` of a real normed space of finite dimension at most
-`A - 2` have mutual distances at least `d²`, and let `‖col base‖ ≤ d` with `d ≥ 10`. Then the sum
+/-- The packing bound. Let the points `col i` of a real normed space of finite dimension less than
+`A` have mutual distances at least `d²`, and let `‖col base‖ ≤ d` with `d ≥ 10`. Then the sum
 of `(d / ‖col i‖) ^ A` over `i ≠ base` converges and is at most `10 / d`. -/
 lemma New.Exchange.tsum_div_norm_pow_le_of_separated {ι X : Type*} [NormedAddCommGroup X]
     [NormedSpace ℝ X] [FiniteDimensional ℝ X] {col : ι → X} {base : ι} {d : ℝ} {A : ℕ}
     (hd_ten_le : 10 ≤ d) (h_sep : Pairwise fun i j : ι ↦ d ^ 2 ≤ ‖col i - col j‖)
-    (h_base : ‖col base‖ ≤ d) (hA : Module.finrank ℝ X + 2 ≤ A) :
+    (h_base : ‖col base‖ ≤ d) (hA : Module.finrank ℝ X < A) :
     Summable (fun i : Elem {base}ᶜ ↦ (d / ‖col i‖) ^ A) ∧
     ∑' i : Elem {base}ᶜ, (d / ‖col i‖) ^ A ≤ 10 / d := by
   have d_pos : 0 < d := by linarith
@@ -710,7 +710,8 @@ lemma New.Exchange.norm_poincare_period_sub_le {E n : Type} {s : n → ℤˣ} [F
   obtain ⟨summable, tsum_le⟩ : Summable (fun γ : Elem {base}ᶜ ↦ (d / ‖col γ‖) ^ A) ∧
       ∑' γ : Elem {base}ᶜ, (d / ‖col γ‖) ^ A ≤ 10 / d :=
     tsum_div_norm_pow_le_of_separated hd_ten_le separated norm_base_le
-      (by simpa [← mul_assoc, finrank_real_of_complex])
+      (by simpa [← mul_assoc, finrank_real_of_complex] using (by omega :
+        2 * Core.numInfPlaces E * (card n + 1) < A))
   have kernel_int (γ : supp) : Integrable fun h : G E s ↦ kernel (transl γ h) :=
     (integral_norm_poincareKernel_le ha hA_sq h_gap ω α (hk γ) one_pos fun h ↦
       (le_prod_opNorm (transl γ h).1).1).1

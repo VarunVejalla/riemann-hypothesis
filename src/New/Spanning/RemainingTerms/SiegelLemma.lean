@@ -657,7 +657,7 @@ lemma tsum_sublatticeDiscriminant_inv_le (u : Gf E κ) (s : ℕ) :
     simpa using h_long ⟨x - y,
       sub_mem x.property.left y.property.left, sub_ne_zero.2 (Subtype.coe_injective.ne hxy)⟩
   obtain ⟨h_summable, h_packing⟩ := tsum_inv_pow_le_of_separated one_pos h_sep h_long
-    (n := 2 * n) (by simp [n, finrank_real_of_complex, mul_add, NeZero.one_le])
+    (n := 2 * n) (by simpa [n, finrank_real_of_complex, mul_add] using (NeZero.pos (numInfPlaces E)))
   -- Multiply by `C`, using `200 = 5 ^ 2 * 8`.
   have h_sum : ∑' x, ENNReal.ofReal (wt x) ≤
       .ofReal ((200 * (numInfPlaces E * card κ) * rootDiscr E) ^ n) := by

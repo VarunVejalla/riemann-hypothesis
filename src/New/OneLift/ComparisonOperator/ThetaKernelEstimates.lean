@@ -404,8 +404,8 @@ lemma tsum_inv_norm_realCoord_pow_le {ι : Type} [Fintype ι] [DecidableEq ι] {
     le_norm_realCoord V hc_ne hm_pos hm hy hy_ne
   have h_sep : Pairwise fun y z : L ↦ m ≤ ‖f y - f z‖ := fun ⟨_, hy, _⟩ ⟨_, hz, _⟩ hyz ↦
     le_norm_realCoord_sub V hc_ne hm_pos hm hy hz (Subtype.coe_ne_coe.2 hyz)
-  have h_dim : Module.finrank ℝ (EuclideanSpace ℂ (InfinitePlace E × ι)) + 2 ≤ 2 * q := by
-    simpa [finrank_real_of_complex, ← mul_add_one, le_of_lt] using hq
+  have h_dim : Module.finrank ℝ (EuclideanSpace ℂ (InfinitePlace E × ι)) < 2 * q := by
+    simpa [finrank_real_of_complex] using (Nat.mul_lt_mul_of_pos_left hq (by decide : 0 < 2))
   exact ⟨h_far, tsum_inv_pow_le_of_separated hm_pos h_sep h_far h_dim⟩
 
 open scoped Classical in

@@ -24,7 +24,7 @@ then at the corner of a cube.
 * `New.tsum_le_of_separated`: if `u i ≥ 1`, `‖f i‖ ≤ R * u i`, `R ≥ 0`, `d < A` and
   `A ≤ c (A - d)`, then `∑ u i ^ (-A) ≤ (1 + 2R/m)^d * c`, by the layer bound
   `New.DiscreteSeries.integral_rpow_neg_le_of_measure_le`.
-* `New.tsum_inv_pow_le_of_separated`: if the points satisfy `‖f i‖ ≥ m` and `n ≥ d + 2`, then
+* `New.tsum_inv_pow_le_of_separated`: if the points satisfy `‖f i‖ ≥ m` and `n > d`, then
   `∑ ‖f i‖⁻¹ ^ n ≤ (5/m)^n`.
 * `New.sobolev_trace`: if `‖g'‖ ≤ b` pointwise on `[0, ε]`, where `0 < ε ≤ 1`, then
   `‖g 0‖² ≤ ∫₀^ε (2/ε) (‖g‖² + b²)`.
@@ -95,27 +95,37 @@ lemma tsum_le_of_separated (hm : 0 < m) (hR : 0 ≤ R)
     by simpa [count, integral_sum_measure h_int] using h_le⟩
 
 /-- Let points `f i` of a real normed space of finite dimension `d` have norms and mutual
-distances at least `m > 0`. For a natural number `n ≥ d + 2`, `∑ ‖f i‖⁻¹ ^ n` converges and is
+distances at least `m > 0`. For a natural number `n > d`, `∑ ‖f i‖⁻¹ ^ n` converges and is
 at most `(5/m) ^ n`. -/
 lemma tsum_inv_pow_le_of_separated (hm : 0 < m) (hf : Pairwise fun i j : I ↦ m ≤ ‖f i - f j‖)
-    (hf_ge : ∀ i : I, m ≤ ‖f i‖) {n : ℕ} (hn : finrank ℝ V + 2 ≤ n) :
+    (hf_ge : ∀ i : I, m ≤ ‖f i‖) {n : ℕ} (hn : finrank ℝ V < n) :
     Summable (fun i : I ↦ ‖f i‖⁻¹ ^ n) ∧ ∑' i : I, ‖f i‖⁻¹ ^ n ≤ (5 / m) ^ n := by
-  -- Take `u i = ‖f i‖ / m`, `R = m`, `A = n` and `c = 1 + n / 2` in `tsum_le_of_separated`.
-  have hc : (n : ℝ) ≤ (1 + n * 2⁻¹) * (n - finrank ℝ V) := by
-    nlinarith only [show (finrank ℝ V : ℝ) + 2 ≤ n from mod_cast hn]
+  -- The exponent gap is at least one, so the layer bound may use c = n.
+  have hc : (n : ℝ) ≤ n * (n - finrank ℝ V) := by
+    have hgap : (finrank ℝ V : ℝ) + 1 ≤ n := by exact_mod_cast hn
+    nlinarith only [hgap, show (0 : ℝ) ≤ n from Nat.cast_nonneg n]
   obtain ⟨h_summable, h_le⟩ := tsum_le_of_separated (u := fun i ↦ m⁻¹ * ‖f i‖) hm hm.le hf
-    (fun i ↦ (one_le_inv_mul₀ hm).2 (hf_ge i)) (fun i ↦ by simp [field]) (mod_cast by lia) hc
+    (fun i ↦ (one_le_inv_mul₀ hm).2 (hf_ge i)) (fun i ↦ by simp [field]) (mod_cast hn) hc
   have h_scale (i : I) : (m⁻¹ * ‖f i‖) ^ (-(n : ℝ)) = m ^ n * ‖f i‖⁻¹ ^ n := by
     simp [mul_pow, mul_comm]
-  -- Pull `m ^ n` out of the sum; the factor `1 + 2 * m / m` is `1 + 2`.
   simp only [h_scale, tsum_mul_left, mul_div_cancel_right₀ _ hm.ne'] at h_summable h_le
   refine ⟨(summable_mul_left_iff (pow_ne_zero n hm.ne')).1 h_summable, ?_⟩
   rw [div_pow, le_div_iff₀' (by positivity)]
-  -- Bernoulli's inequality gives `1 + n / 2 ≤ (3 / 2) ^ n`, and `3 * (3 / 2) ≤ 5`.
-  calc m ^ n * ∑' i : I, ‖f i‖⁻¹ ^ n ≤ (1 + 2) ^ finrank ℝ V * (1 + n * 2⁻¹ : ℝ) := h_le
-    _ ≤ (1 + 2) ^ n * (1 + 2⁻¹) ^ n := by
-      grw [one_add_mul_le_pow (by norm_num) n, show finrank ℝ V ≤ n by lia]
-      norm_num
+  -- Absorb a factor 2 using the spare power of 3, then use Bernoulli's inequality.
+  calc m ^ n * ∑' i : I, ‖f i‖⁻¹ ^ n ≤ (1 + 2) ^ finrank ℝ V * (n : ℝ) := h_le
+    _ ≤ (1 + 2) ^ finrank ℝ V * (2 * (1 + n * 2⁻¹) : ℝ) := by
+      gcongr
+      linarith
+    _ = ((1 + 2) ^ finrank ℝ V * 2) * (1 + n * 2⁻¹ : ℝ) := by ring
+    _ ≤ (1 + 2) ^ n * (1 + 2⁻¹ : ℝ) ^ n := by
+      gcongr
+      · calc
+          (1 + 2 : ℝ) ^ finrank ℝ V * 2 ≤ (1 + 2) ^ finrank ℝ V * (1 + 2) := by
+            gcongr
+            norm_num
+          _ = (1 + 2) ^ (finrank ℝ V + 1) := by rw [pow_succ]
+          _ ≤ (1 + 2) ^ n := pow_le_pow_right₀ (by norm_num) (Nat.succ_le_of_lt hn)
+      · exact one_add_mul_le_pow (by norm_num) n
     _ ≤ 5 ^ n := by grw [← mul_pow, show ((1 + 2) * (1 + 2⁻¹) : ℝ) ≤ 5 by norm_num]
 
 end New
