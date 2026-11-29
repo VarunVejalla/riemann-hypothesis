@@ -251,6 +251,99 @@ private lemma sum_inner_frame {l : ℕ} (hl : 0 < l) {α β' W : ℂ}
   simp_rw [Finset.sum_sub_distrib, hα, hβ', sub_zero]
   ring
 
+/-- The length contribution attached to each prime factor of `N` is coprime to `N` if `p ∣ n`
+for every prime `p ∣ N`, and `M ℓ` is divisible by the prime factors of `N` other than `ℓ`. -/
+private lemma frameLength_coprime {N n z e : ℕ} (hN_ne : N ≠ 0)
+    (hn : ∀ p ∈ N.primeFactors, p ∣ n) (M : N.primeFactors → ℕ)
+    (hM_primes : ∀ ℓ p, p ∈ N.primeFactors → (p ∣ M ℓ ↔ p ≠ ℓ.val)) :
+    Nat.Coprime
+      (∑ ℓ : N.primeFactors, N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e)))) N := by
+  let c : ℕ := ∑ ℓ : N.primeFactors, (N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e))))
+  refine Nat.coprime_of_dvd fun p hp hpc hpN ↦ ?_
+  have hp_mem : p ∈ N.primeFactors := Nat.mem_primeFactors.2 ⟨hp, hpN, hN_ne⟩
+  have h_zero : (c : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff c p).2 hpc
+  have h_eval : (c : ZMod p) = (M ⟨p, hp_mem⟩ : ZMod p) := by
+    simp only [c, Nat.cast_sum]
+    rw [Finset.sum_eq_single ⟨p, hp_mem⟩]
+    · have hN0 : (N : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff N p).2 hpN
+      have hn0 : (n : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff n p).2 (hn p hp_mem)
+      simp [hN0, hn0]
+    · intro ℓ _ hℓ_ne
+      have hN0 : (N : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff N p).2 hpN
+      have hM0 : (M ℓ : ZMod p) = 0 :=
+        (ZMod.natCast_eq_zero_iff (M ℓ) p).2
+          ((hM_primes ℓ p hp_mem).2 fun h ↦ hℓ_ne (Subtype.ext h.symm))
+      simp [hN0, hM0]
+    · simp
+  have hp_M : p ∣ M ⟨p, hp_mem⟩ :=
+    (ZMod.natCast_eq_zero_iff _ p).1 (h_eval.symm.trans h_zero)
+  exact (hM_primes ⟨p, hp_mem⟩ p hp_mem).1 hp_M rfl
+
+/-- Bound the length of the cyclotomic tight-frame construction by `(d * N) ^ 6` from
+`d ≥ 7`, `n ≤ d`, `z ≤ N`, `n * z ^ 2 + z + 1 = N * e`, and `M ℓ ≤ N`. -/
+private lemma frameLength_le {d N n z e : ℕ} (hd_ge : 7 ≤ d) (hn_le : n ≤ d)
+    (hN_pos : 0 < N) (hz_le : z ≤ N) (he_eq : n * z ^ 2 + z + 1 = N * e)
+    (M : N.primeFactors → ℕ) (hM_le : ∀ ℓ, M ℓ ≤ N) :
+    ∑ ℓ : N.primeFactors, N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e))) ≤ (d * N) ^ 6 := by
+  have h_card : Fintype.card N.primeFactors ≤ N := by
+    rw [Fintype.card_coe]
+    calc N.primeFactors.card ≤ (Finset.Icc 1 N).card :=
+          Finset.card_le_card fun p hp ↦
+            Finset.mem_Icc.2 ⟨(Nat.prime_of_mem_primeFactors hp).pos,
+              Nat.le_of_mem_primeFactors hp⟩
+      _ = N := by simp
+  have h_e_le : e ≤ n * N + 2 := by
+    have h1 : N * e ≤ n * N ^ 2 + N + 1 := by
+      have hmul : n * z ^ 2 ≤ n * N ^ 2 := Nat.mul_le_mul_left n (Nat.pow_le_pow_left hz_le 2)
+      omega
+    have h2 : N * e ≤ N * (n * N + 2) := by
+      calc N * e ≤ n * N ^ 2 + N + 1 := h1
+        _ ≤ n * N ^ 2 + N + N := by omega
+        _ = N * (n * N + 2) := by ring
+    exact Nat.le_of_mul_le_mul_left h2 hN_pos
+  have h_term_le (ℓ : N.primeFactors) :
+      N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e))) ≤ d ^ 6 * N ^ 5 := by
+    have hℓ_le : ℓ.val ≤ N := Nat.le_of_mem_primeFactors ℓ.property
+    have hM := hM_le ℓ
+    have h_inner1 : M ℓ * e ≤ (d + 2) * N ^ 2 := by
+      calc M ℓ * e ≤ N * (n * N + 2) := Nat.mul_le_mul hM h_e_le
+        _ ≤ N * (d * N + 2 * N) := by gcongr; omega
+        _ = (d + 2) * N ^ 2 := by ring
+    have h_inner2 : z + ℓ.val * (M ℓ * e) ≤ (d + 3) * N ^ 4 := by
+      calc z + ℓ.val * (M ℓ * e) ≤ N + N * ((d + 2) * N ^ 2) :=
+            Nat.add_le_add hz_le (Nat.mul_le_mul hℓ_le h_inner1)
+        _ ≤ N ^ 4 + (d + 2) * N ^ 4 := by
+            have hN4 : N ≤ N ^ 4 := Nat.le_self_pow (by norm_num) N
+            have hN34 : N ^ 3 ≤ N ^ 4 := Nat.pow_le_pow_right hN_pos (by norm_num)
+            have h_mul : N * ((d + 2) * N ^ 2) = (d + 2) * N ^ 3 := by ring
+            rw [h_mul]
+            exact Nat.add_le_add hN4 (Nat.mul_le_mul_left _ hN34)
+        _ = (d + 3) * N ^ 4 := by ring
+    have h_inner3 : 1 + 2 * n * (z + ℓ.val * (M ℓ * e)) ≤ (2 * d * (d + 3) + 1) * N ^ 4 := by
+      calc 1 + 2 * n * (z + ℓ.val * (M ℓ * e)) ≤ N ^ 4 + 2 * d * ((d + 3) * N ^ 4) :=
+            Nat.add_le_add (one_le_pow₀ hN_pos)
+              (Nat.mul_le_mul (Nat.mul_le_mul_left 2 hn_le) h_inner2)
+        _ = (2 * d * (d + 3) + 1) * N ^ 4 := by ring
+    have h_coeff : 1 + (2 * d * (d + 3) + 1) ≤ d ^ 6 := by
+      have hd_pos : 0 < d := lt_of_lt_of_le (by norm_num) hd_ge
+      have h7 : 7 * d ≤ d * d := Nat.mul_le_mul_right _ hd_ge
+      have h3 : d * d * 3 ≤ d ^ 6 :=
+        calc d * d * 3 ≤ d * d * d := Nat.mul_le_mul_left _ (le_trans (by norm_num) hd_ge)
+          _ = d ^ 3 := (pow_three' d).symm
+          _ ≤ d ^ 6 := Nat.pow_le_pow_right hd_pos (by norm_num)
+      have h_eq : 1 + (2 * d * (d + 3) + 1) = 2 * (d * d) + 6 * d + 2 := by ring
+      omega
+    calc N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e)))
+        ≤ N ^ 5 + N * ((2 * d * (d + 3) + 1) * N ^ 4) :=
+          Nat.add_le_add (Nat.le_self_pow (by norm_num) N) (Nat.mul_le_mul hM h_inner3)
+      _ = (1 + (2 * d * (d + 3) + 1)) * N ^ 5 := by ring
+      _ ≤ d ^ 6 * N ^ 5 := Nat.mul_le_mul_right _ h_coeff
+  calc ∑ ℓ : N.primeFactors, N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e)))
+      ≤ ∑ _ℓ : N.primeFactors, d ^ 6 * N ^ 5 := Finset.sum_le_sum fun ℓ _ ↦ h_term_le ℓ
+    _ = Fintype.card N.primeFactors * (d ^ 6 * N ^ 5) := by simp
+    _ ≤ N * (d ^ 6 * N ^ 5) := Nat.mul_le_mul_right _ h_card
+    _ = (d * N) ^ 6 := by ring
+
 /-- `periodFactor * conj (Φ τ y)` has absolute value 1 at the embedding `ιₚ : ℂ →+* ℂ_[p]` (the
 instance `PadicPlace p`) for all `τ` in the CM type. These numbers are the coefficients of the
 linear form `z ↦ periodFactor * ∑ τ, conj (Φ τ y) * Φ τ z`. -/
@@ -448,96 +541,17 @@ theorem exists_isTightFrame_coprime (P : Parameters) (s : ℕ) :
     rw [Fintype.sum_sigma]
     simp_rw [h_block]
     split_ifs <;> simp [c]
-  -- Step 3: `c` is coprime to `N`.
+  -- Step 3: `c` is coprime to `N`, and Step 4: `c ≤ (d * N) ^ 6`.
   have hc_coprime : c.Coprime N := by
-    refine Nat.coprime_of_dvd fun p hp hpc hpN ↦ ?_
-    have hp_mem : p ∈ N.primeFactors := Nat.mem_primeFactors.2 ⟨hp, hpN, hN_ne⟩
-    have hp_n : p ∣ n := P.dvd_d_add_one_div_four_of_dvd_q₁ hp hpN
-    have h_zero : (c : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff c p).2 hpc
-    have h_eval : (c : ZMod p) = (M ⟨p, hp_mem⟩ : ZMod p) := by
-      simp only [c, Nat.cast_sum]
-      rw [Finset.sum_eq_single ⟨p, hp_mem⟩]
-      · have hN0 : (N : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff N p).2 hpN
-        have hn0 : (n : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff n p).2 hp_n
-        simp [hN0, hn0]
-      · intro ℓ _ hℓ_ne
-        have hN0 : (N : ZMod p) = 0 := (ZMod.natCast_eq_zero_iff N p).2 hpN
-        have hM0 : (M ℓ : ZMod p) = 0 :=
-          (ZMod.natCast_eq_zero_iff (M ℓ) p).2
-            ((hM_primes ℓ p hp_mem).2 fun h ↦ hℓ_ne (Subtype.ext h.symm))
-        simp [hN0, hM0]
-      · simp
-    have hp_M : p ∣ M ⟨p, hp_mem⟩ := (ZMod.natCast_eq_zero_iff _ p).1 (h_eval.symm.trans h_zero)
-    exact (hM_primes ⟨p, hp_mem⟩ p hp_mem).1 hp_M rfl
-  -- Step 4: Elementary polynomial bound `c ≤ (d * N) ^ 6`.
+    simpa [c] using frameLength_coprime hN_ne (fun p hp ↦ by
+      obtain ⟨hp_prime, hp_dvd, -⟩ := Nat.mem_primeFactors.1 hp
+      exact P.dvd_d_add_one_div_four_of_dvd_q₁ hp_prime hp_dvd) M hM_primes
   have hc_le : c ≤ (P.d * N) ^ 6 := by
     have hd_ge : 7 ≤ P.d := by
       have hmod : P.d % 8 = 7 := PrimeSevenModEight.mod_eight
       omega
     have hn_le : n ≤ P.d := by omega
-    have h_card : Fintype.card N.primeFactors ≤ N := by
-      rw [Fintype.card_coe]
-      calc N.primeFactors.card ≤ (Finset.Icc 1 N).card :=
-            Finset.card_le_card fun p hp ↦
-              Finset.mem_Icc.2 ⟨(Nat.prime_of_mem_primeFactors hp).pos,
-                Nat.le_of_mem_primeFactors hp⟩
-        _ = N := by simp
-    have h_e_le : e ≤ n * N + 2 := by
-      have h1 : N * e ≤ n * N ^ 2 + N + 1 := by
-        have he' : n * z ^ 2 + z + 1 = N * e := he_eq
-        have hz_le : z ≤ N := hz_lt.le
-        have hmul : n * z ^ 2 ≤ n * N ^ 2 := Nat.mul_le_mul_left n (Nat.pow_le_pow_left hz_le 2)
-        omega
-      have h2 : N * e ≤ N * (n * N + 2) := by
-        calc N * e ≤ n * N ^ 2 + N + 1 := h1
-          _ ≤ n * N ^ 2 + N + N := by omega
-          _ = N * (n * N + 2) := by ring
-      exact Nat.le_of_mul_le_mul_left h2 hN_pos
-    have h_term_le (ℓ : N.primeFactors) :
-        N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e))) ≤ P.d ^ 6 * N ^ 5 := by
-      have hℓ_le : ℓ.val ≤ N := Nat.le_of_mem_primeFactors ℓ.property
-      have hM : M ℓ ≤ N := hM_le ℓ
-      have hz_le : z ≤ N := hz_lt.le
-      have h_inner1 : M ℓ * e ≤ (P.d + 2) * N ^ 2 := by
-        calc M ℓ * e ≤ N * (n * N + 2) := Nat.mul_le_mul hM h_e_le
-          _ ≤ N * (P.d * N + 2 * N) := by gcongr; omega
-          _ = (P.d + 2) * N ^ 2 := by ring
-      have h_inner2 : z + ℓ.val * (M ℓ * e) ≤ (P.d + 3) * N ^ 4 := by
-        calc z + ℓ.val * (M ℓ * e)
-            ≤ N + N * ((P.d + 2) * N ^ 2) :=
-              Nat.add_le_add hz_le (Nat.mul_le_mul hℓ_le h_inner1)
-          _ ≤ N ^ 4 + (P.d + 2) * N ^ 4 := by
-              have hN4 : N ≤ N ^ 4 := Nat.le_self_pow (by norm_num) N
-              have hN34 : N ^ 3 ≤ N ^ 4 := Nat.pow_le_pow_right hN_pos (by norm_num)
-              have h_mul : N * ((P.d + 2) * N ^ 2) = (P.d + 2) * N ^ 3 := by ring
-              rw [h_mul]
-              exact Nat.add_le_add hN4 (Nat.mul_le_mul_left _ hN34)
-          _ = (P.d + 3) * N ^ 4 := by ring
-      have h_inner3 : 1 + 2 * n * (z + ℓ.val * (M ℓ * e)) ≤ (2 * P.d * (P.d + 3) + 1) * N ^ 4 := by
-        calc 1 + 2 * n * (z + ℓ.val * (M ℓ * e))
-            ≤ N ^ 4 + 2 * P.d * ((P.d + 3) * N ^ 4) :=
-              Nat.add_le_add (one_le_pow₀ hN_pos)
-                (Nat.mul_le_mul (Nat.mul_le_mul_left 2 hn_le) h_inner2)
-          _ = (2 * P.d * (P.d + 3) + 1) * N ^ 4 := by ring
-      have h_coeff : 1 + (2 * P.d * (P.d + 3) + 1) ≤ P.d ^ 6 := by
-        have hd_pos : 0 < P.d := lt_of_lt_of_le (by norm_num) hd_ge
-        have h7 : 7 * P.d ≤ P.d * P.d := Nat.mul_le_mul_right _ hd_ge
-        have h3 : P.d * P.d * 3 ≤ P.d ^ 6 :=
-          calc P.d * P.d * 3 ≤ P.d * P.d * P.d :=
-                Nat.mul_le_mul_left _ (le_trans (by norm_num) hd_ge)
-            _ = P.d ^ 3 := (pow_three' P.d).symm
-            _ ≤ P.d ^ 6 := Nat.pow_le_pow_right hd_pos (by norm_num)
-        have h_eq : 1 + (2 * P.d * (P.d + 3) + 1) = 2 * (P.d * P.d) + 6 * P.d + 2 := by ring
-        omega
-      calc N + M ℓ * (1 + 2 * n * (z + ℓ.val * (M ℓ * e)))
-          ≤ N ^ 5 + N * ((2 * P.d * (P.d + 3) + 1) * N ^ 4) :=
-            Nat.add_le_add (Nat.le_self_pow (by norm_num) N) (Nat.mul_le_mul hM h_inner3)
-        _ = (1 + (2 * P.d * (P.d + 3) + 1)) * N ^ 5 := by ring
-        _ ≤ P.d ^ 6 * N ^ 5 := Nat.mul_le_mul_right _ h_coeff
-    calc c ≤ ∑ _ℓ : N.primeFactors, P.d ^ 6 * N ^ 5 := Finset.sum_le_sum fun ℓ _ ↦ h_term_le ℓ
-      _ = Fintype.card N.primeFactors * (P.d ^ 6 * N ^ 5) := by simp
-      _ ≤ N * (P.d ^ 6 * N ^ 5) := Nat.mul_le_mul_right _ h_card
-      _ = (P.d * N) ^ 6 := by ring
+    simpa [c] using frameLength_le hd_ge hn_le hN_pos hz_lt.le he_eq M hM_le
   -- Step 5: Unit linear form for every prime `p` and embedding `ιₚ : ℂ →+* ℂ_[p]`.
   have h_unit (p : ℕ) [Fact p.Prime] [PadicPlace p] :
       P.HasUnitLinearForm s p 1 ∨ ∃ x : I, P.HasUnitLinearForm s p (u x) := by
